@@ -2,10 +2,19 @@
 let parameters;
 async function loadModel(progress) {
   if (parameters) return;
-  const response = await fetch(new URL('app/static/tuned.bin',document.baseURI), {
+  const local = new URL('app/static/tuned.bin',document.baseURI);
+  const backup = 'https://raw.githubusercontent.com/USMANNATT/Project-3-CNN-on-Satellite-Images/706eb28ebdf373651fa8ddb7e03e8f7f543104ae/static/tuned.bin';
+  try {
+    await downloadModel(local,progress);
+  } catch {
+    await downloadModel(backup,progress);
+  }
+}
+async function downloadModel(url,progress) {
+  const response = await fetch(url, {
     signal: AbortSignal.timeout(240000)
   });
-  if (!response.ok) throw Error('Model unavailable');
+  if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw Error('Model unavailable');
   const reader=response.body.getReader(), bytes=new Uint8Array(9547944);
   let offset=0;
   while(true){

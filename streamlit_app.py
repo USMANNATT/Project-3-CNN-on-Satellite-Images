@@ -21,6 +21,7 @@ def encoded(name):
     return b64encode((ROOT / name).read_bytes()).decode("ascii")
 
 
+st.markdown('<div id="prism-loading" style="text-align:center;padding:2rem">Loading Prism…</div><style>body:has(iframe[title*="iframe"]) #prism-loading,body:has([data-testid="stMain"] iframe) #prism-loading{display:none}</style>', unsafe_allow_html=True)
 results = read("results.html").replace("__REPORT__", read("results.json"))
 results = results.replace("__PNG__", "data:image/png;base64," + encoded("matrix.png"))
 page = read("prism.html").replace("__RESULTS__", results)

@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prism – CNN image classifier</title>
+<meta name="claude:search" content="Prism is a two-page website for a convolutional neural network image classifier. A landing page shows an interactive 3D stack of glass layers and the pipeline from upload to prediction; a second page has a glassmorphic form to upload an image and see predicted labels with confidence. Bright light theme with a dark theme toggle. Similar to an AI product dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{--bg:#f4f7ff;--ink:#141a3d;--mute:#5b6390;--blue:#4c7dff;--coral:#ff7a59;--mint:#1fcfb0;--sun:#ffc23d;--glass:rgba(255,255,255,.55);--edge:rgba(255,255,255,.9);--shade:rgba(60,80,170,.18);--slab:rgba(255,255,255,.55);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1230;--ink:#eef1ff;--mute:#9aa3d6;--glass:rgba(30,38,90,.45);--edge:rgba(255,255,255,.16);--shade:rgba(0,0,0,.45);--slab:rgba(40,52,120,.45);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1230;--ink:#eef1ff;--mute:#9aa3d6;--glass:rgba(30,38,90,.45);--edge:rgba(255,255,255,.16);--shade:rgba(0,0,0,.45);--slab:rgba(40,52,120,.45);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 Figtree,system-ui,sans-serif;overflow-x:hidden;transition:background .5s,color .5s}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+h1,h2,h3{font-family:'Bricolage Grotesque',Figtree,sans-serif;line-height:1.02;margin:0;letter-spacing:-.02em}
+.blobs{position:fixed;inset:0;z-index:-1;overflow:hidden}
+.blobs i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:drift 18s ease-in-out infinite alternate}
+.blobs i:nth-child(1){width:46vw;height:46vw;background:var(--blue);left:-10vw;top:-12vw}
+.blobs i:nth-child(2){width:38vw;height:38vw;background:var(--coral);right:-8vw;top:18vh;animation-delay:-6s}
+.blobs i:nth-child(3){width:34vw;height:34vw;background:var(--mint);left:30vw;bottom:-16vw;animation-delay:-12s}
+.blobs i:nth-child(4){width:18vw;height:18vw;background:var(--sun);right:30vw;top:-4vw;animation-delay:-3s}
+@keyframes drift{to{transform:translate(6vw,5vh) scale(1.15)}}
+nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;padding:14px clamp(16px,4vw,48px);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.logo{font:800 24px 'Bricolage Grotesque',sans-serif;display:flex;align-items:center;gap:10px;margin-right:auto;color:var(--ink);text-decoration:none}
+.logo b{width:26px;height:26px;background:conic-gradient(from 200deg,var(--blue),var(--mint),var(--sun),var(--coral),var(--blue));border-radius:8px;transform:rotate(45deg);transition:transform .6s}
+.logo:hover b{transform:rotate(225deg) scale(1.1)}
+nav a.l{color:var(--mute);text-decoration:none;font-weight:600;padding:8px 14px;border-radius:99px;transition:.25s}
+nav a.l:hover,nav a.l.on{color:var(--ink);background:var(--glass)}
+.tog{width:56px;height:32px;border-radius:99px;border:1px solid var(--edge);background:var(--glass);position:relative;cursor:pointer;margin-left:8px}
+.tog span{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--sun),var(--coral));transition:transform .5s cubic-bezier(.6,-.4,.3,1.4),background .4s;box-shadow:0 2px 8px var(--shade)}
+:root[data-theme="dark"] .tog span{transform:translateX(24px);background:linear-gradient(135deg,#9fb4ff,#5b6cff)}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:10px;padding:15px 28px;border-radius:16px;border:1px solid var(--edge);font:600 16px Figtree,sans-serif;color:var(--ink);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 24px var(--shade);cursor:pointer;text-decoration:none;transition:transform .35s cubic-bezier(.2,.9,.3,1.3),box-shadow .35s}
+.btn::after{content:"";position:absolute;top:0;left:-80%;width:50%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);transition:left .7s}
+.btn:hover{transform:translateY(-4px) scale(1.03);box-shadow:0 16px 34px var(--shade)}
+.btn:hover::after{left:130%}
+.btn:active{transform:scale(.97)}
+.btn.go{background:linear-gradient(120deg,var(--blue),#7c5cff 55%,var(--coral));color:#fff;border-color:transparent}
+.btn:focus-visible,.tog:focus-visible,.drop:focus-visible,nav a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.page{display:none;padding:0 clamp(16px,4vw,48px) 80px;max-width:1240px;margin:auto}
+.page.on{display:block;animation:pageIn .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes pageIn{from{opacity:0;transform:translateY(24px) scale(.985);filter:blur(10px)}}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:20px;align-items:center;min-height:calc(100vh - 80px)}
+.hero h1{font-size:clamp(44px,7vw,92px);font-weight:800}
+.hero h1 em{font-style:normal;background:linear-gradient(100deg,var(--blue),var(--coral));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mute);max-width:46ch;font-size:19px;margin:22px 0 32px}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.scene{perspective:1300px;height:min(560px,70vw);display:grid;place-items:center;position:relative}
+.stack{position:relative;width:260px;height:260px;transform-style:preserve-3d;transform:rotateX(58deg) rotateZ(-32deg);transition:transform .25s ease-out}
+.slab{position:absolute;inset:0;border-radius:22px;border:1.5px solid var(--edge);background:var(--slab);backdrop-filter:blur(3px);box-shadow:0 30px 50px var(--shade);transform:translateZ(var(--z));animation:bob 5s ease-in-out infinite;animation-delay:calc(var(--z)*-.02s)}
+@keyframes bob{50%{transform:translateZ(calc(var(--z) + 22px))}}
+.slab.in{background:linear-gradient(180deg,#8fd0ff 0 45%,#ffe9b0 45% 55%,#5fd6b3 55%);overflow:hidden}
+.slab.in::before{content:"";position:absolute;width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff7c2,var(--sun));right:36px;top:26px}
+.slab.in::after{content:"";position:absolute;left:-10%;bottom:-6%;width:70%;height:55%;background:linear-gradient(135deg,#2b8f7a,#46c9a6);clip-path:polygon(0 100%,45% 8%,100% 100%)}
+.slab.f1{inset:14px;background:repeating-linear-gradient(0deg,transparent 0 24px,rgba(76,125,255,.5) 24px 26px),repeating-linear-gradient(90deg,transparent 0 24px,rgba(76,125,255,.5) 24px 26px),var(--slab)}
+.slab.f2{inset:36px;background:repeating-linear-gradient(0deg,transparent 0 18px,rgba(31,207,176,.6) 18px 20px),repeating-linear-gradient(90deg,transparent 0 18px,rgba(31,207,176,.6) 18px 20px),var(--slab)}
+.slab.f3{inset:64px;background:repeating-linear-gradient(0deg,transparent 0 12px,rgba(255,122,89,.65) 12px 14px),repeating-linear-gradient(90deg,transparent 0 12px,rgba(255,122,89,.65) 12px 14px),var(--slab)}
+.slab.out{inset:92px;background:linear-gradient(120deg,var(--blue),var(--coral));border:none}
+.scan{position:absolute;left:0;right:0;height:6px;background:linear-gradient(90deg,transparent,var(--mint),transparent);box-shadow:0 0 24px var(--mint);animation:scan 3.4s ease-in-out infinite;z-index:3}
+@keyframes scan{0%,100%{top:2%}50%{top:94%}}
+.orb{position:absolute;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff 0,var(--c) 45%,color-mix(in srgb,var(--c) 70%,#000) 100%);box-shadow:0 22px 34px var(--shade);animation:float 6s ease-in-out infinite}
+.orb.a{--c:var(--coral);width:70px;height:70px;left:6%;top:12%}
+.orb.b{--c:var(--sun);width:42px;height:42px;right:8%;top:20%;animation-delay:-2s}
+.orb.c{--c:var(--blue);width:96px;height:96px;right:12%;bottom:6%;animation-delay:-4s}
+.orb.d{--c:var(--mint);width:34px;height:34px;left:14%;bottom:14%;animation-delay:-1s}
+@keyframes float{50%{transform:translateY(-22px) translateX(8px)}}
+.tag{position:absolute;padding:8px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:600 14px Figtree;box-shadow:0 10px 24px var(--shade);animation:float 7s ease-in-out infinite}
+.sec{padding:90px 0 20px}
+.sec h2{font-size:clamp(34px,5vw,60px);max-width:16ch;margin-bottom:12px}
+.sec>p{color:var(--mute);max-width:52ch;margin:0 0 44px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;position:relative}
+.step{padding:26px 22px 28px;border-radius:26px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 14px 34px var(--shade);perspective:600px;transition:transform .4s,box-shadow .4s}
+.step:hover{transform:translateY(-8px)}
+.step:nth-child(2){border-radius:26px 26px 26px 60px}
+.step:nth-child(3){border-radius:60px 26px 26px 26px}
+.tile{width:84px;height:84px;margin-bottom:22px;border-radius:20px;transform:rotateX(55deg) rotateZ(-30deg);transition:transform .6s cubic-bezier(.2,.9,.3,1.2);box-shadow:-14px 14px 0 -2px color-mix(in srgb,var(--c) 55%,#000 15%)}
+.step:hover .tile{transform:rotateX(20deg) rotateZ(-8deg) translateY(-6px)}
+.step h3{font-size:24px;margin-bottom:8px}
+.step p{margin:0;color:var(--mute);font-size:15.5px}
+.cta{margin-top:90px;padding:56px clamp(24px,5vw,64px);border-radius:36px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;box-shadow:0 20px 50px var(--shade)}
+.cta h2{font-size:clamp(30px,4vw,48px);max-width:18ch}
+.pred{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding-top:40px;align-items:start}
+.pred>h1{grid-column:1/-1;font-size:clamp(38px,5.5vw,70px)}
+.pred>h1+p{grid-column:1/-1;margin:-14px 0 6px;color:var(--mute);max-width:54ch}
+.panel{padding:28px;border-radius:32px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 24px 60px var(--shade),inset 0 1px 0 var(--edge)}
+.drop{position:relative;display:grid;place-items:center;text-align:center;min-height:300px;border-radius:24px;border:2px dashed color-mix(in srgb,var(--blue) 60%,transparent);cursor:pointer;overflow:hidden;transition:.3s;padding:20px}
+.drop:hover,.drop.over{border-color:var(--coral);background:color-mix(in srgb,var(--blue) 10%,transparent);transform:scale(1.015)}
+.drop .ic{width:64px;height:64px;margin:0 auto 14px;border-radius:20px;background:linear-gradient(135deg,var(--blue),var(--mint));display:grid;place-items:center;color:#fff;font-size:30px;animation:float 4s ease-in-out infinite}
+.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.drop.has img{display:block;animation:pageIn .6s}
+.drop.has .msg{display:none}
+.drop.busy::after{content:"";position:absolute;left:0;right:0;height:8px;background:linear-gradient(90deg,transparent,var(--mint),transparent);box-shadow:0 0 30px var(--mint);animation:scan 1.1s ease-in-out infinite}
+.drop small,.mute{color:var(--mute)}
+.panel .row{margin-top:20px}
+.res{min-height:380px;display:grid;align-content:start;gap:18px}
+.empty{display:grid;place-items:center;text-align:center;min-height:340px;color:var(--mute)}
+.top{display:flex;align-items:center;gap:22px;animation:pageIn .6s}
+.ring{--p:0;width:130px;height:130px;border-radius:50%;background:conic-gradient(var(--coral) calc(var(--p)*1%),color-mix(in srgb,var(--mute) 22%,transparent) 0);display:grid;place-items:center;flex:none;transition:--p 1s}
+.ring b{width:98px;height:98px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font:800 26px 'Bricolage Grotesque'}
+.top h3{font-size:34px}
+.bar{display:grid;grid-template-columns:90px 1fr 48px;gap:12px;align-items:center;font-weight:600;font-size:15px}
+.bar i{height:12px;border-radius:9px;background:color-mix(in srgb,var(--mute) 20%,transparent);overflow:hidden}
+.bar i u{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--mint));transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.err{color:var(--coral);font-weight:600}
+.net{height:310vh;margin-top:10px}
+.stage{position:sticky;top:72px;height:calc(100vh - 96px);min-height:440px;border-radius:34px;overflow:hidden;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 24px 60px var(--shade)}
+.stage canvas{width:100%;height:100%;display:block}
+.nhud{position:absolute;left:18px;right:18px;bottom:18px;padding:14px 22px;border-radius:20px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
+.nhud b{font:700 22px 'Bricolage Grotesque',sans-serif}
+.nhud span{color:var(--mute);font-weight:500}
+.nbar{position:absolute;left:0;top:0;right:0;height:5px;background:color-mix(in srgb,var(--mute) 18%,transparent)}
+.nbar u{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--mint),var(--coral))}
+@media (max-width:860px){.hero,.pred{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr}nav a.l.hide{display:none}.scene{height:420px}.stack{transform:rotateX(58deg) rotateZ(-32deg) scale(.8)}}
+@media (max-width:520px){.steps{grid-template-columns:1fr}.bar{grid-template-columns:70px 1fr 44px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important}}
+
+.stage{display:grid;grid-template-rows:minmax(0,1fr) auto auto;min-height:0;height:calc(100dvh - 92px)}
+.stage canvas{min-height:0;min-width:0}
+.nhud{position:static;margin:12px;min-height:85px}
+#legend{display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:6px;padding:0 10px;font-size:14px;font-weight:700}
+#legend span{padding:4px 8px;border-radius:9px;background:var(--glass)}
+.bar{grid-template-columns:minmax(98px,36%) 1fr 45px;font-size:14px}
+.bar span,.top h3{overflow-wrap:anywhere}
+.pred>*{min-width:0}
+@media(max-width:600px){.nhud{font-size:14px;padding:10px;min-height:110px}.nhud b{font-size:17px}#legend{font-size:12px}.top h3{font-size:24px}.stage{top:68px}.bar{gap:6px}.top{flex-wrap:wrap}}
+
+#net{scroll-margin-top:82px;width:min(96vw,1580px);margin-inline:calc(50% - min(48vw,790px));height:auto}
+#net .stage{position:relative;top:0;height:clamp(540px,calc(100dvh - 90px),900px)}
+#net .nhud{justify-content:center;text-align:center;align-items:center}
+#net .nhud span{font-variant-numeric:tabular-nums;white-space:pre-line}
+#net #legend{min-height:48px;align-items:center}
+@media(max-width:680px){#net .nhud{font-size:13px;line-height:1.4;min-height:106px}#net #legend{gap:2px;min-height:63px}#net #legend span{padding:2px 4px}}
+</style>
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<nav>
+  <a class="logo" href="#home"><b></b>Prism</a>
+  <a class="l hide on" data-r="home" href="#home">Overview</a>
+  <a class="l" data-r="predict" href="#predict">Classify an image</a>
+  <button class="tog" id="tog" aria-label="Switch between light and dark theme"><span></span></button>
+</nav>
+
+<main>
+<section class="page on" id="home">
+  <div class="hero">
+    <div>
+      <h1>Show it a satellite image. <em>See what the network sees.</em></h1>
+      <p>Prism runs your image through a convolutional neural network and returns its best guesses with a confidence score for each.</p>
+      <div class="row">
+        <a class="btn go" href="#predict">Classify an image</a>
+        <a class="btn" href="#results">Test results</a><a class="btn" href="#net">How it works</a>
+      </div>
+    </div>
+    <div class="scene" id="scene">
+      <i class="orb a"></i><i class="orb b"></i><i class="orb c"></i><i class="orb d"></i>
+      <div class="stack" id="stack">
+        <div class="slab out" style="--z:200px"></div>
+        <div class="slab f3" style="--z:150px"></div>
+        <div class="slab f2" style="--z:100px"></div>
+        <div class="slab f1" style="--z:50px"></div>
+        <div class="slab in" style="--z:0px"><span class="scan"></span></div>
+      </div>
+      <span class="tag" style="left:2%;bottom:30%">Input image</span>
+      <span class="tag" style="right:2%;top:8%;animation-delay:-3s">Prediction</span>
+    </div>
+  </div>
+
+  <div class="net" id="net"><div class="stage"><canvas id="nc" role="img" aria-label="Automatic EuroSAT network and two-filter convolution animation"></canvas><div id="legend"></div><div class="nhud"><b id="ncap">Input layer</b><span id="nhud">Building the network</span></div><i class="nbar"><u id="nbar"></u></i></div></div>
+
+  <div class="sec" id="how">
+    <h2>From pixels to a label in four stages</h2>
+    <p>Each glass layer in the model above is one of these stages. Hover a card to tilt its layer.</p>
+    <div class="steps">
+      <div class="step"><div class="tile" style="--c:#4c7dff;background:linear-gradient(135deg,#8fd0ff,#5fd6b3)"></div><h3>Upload</h3><p>Your image is resized and normalised so it matches what the network was trained on.</p></div>
+      <div class="step"><div class="tile" style="--c:#4c7dff;background:repeating-linear-gradient(0deg,transparent 0 12px,rgba(255,255,255,.8) 12px 14px),repeating-linear-gradient(90deg,transparent 0 12px,rgba(255,255,255,.8) 12px 14px),var(--blue)"></div><h3>Convolve</h3><p>Small filters slide across the image and pick out edges, textures and shapes.</p></div>
+      <div class="step"><div class="tile" style="--c:#1fcfb0;background:repeating-linear-gradient(0deg,transparent 0 20px,rgba(255,255,255,.8) 20px 22px),repeating-linear-gradient(90deg,transparent 0 20px,rgba(255,255,255,.8) 20px 22px),var(--mint)"></div><h3>Pool</h3><p>Feature maps are shrunk so the strongest signals stay and the noise drops out.</p></div>
+      <div class="step"><div class="tile" style="--c:#ff7a59;background:linear-gradient(120deg,var(--coral),var(--sun))"></div><h3>Classify</h3><p>Dense layers turn the features into a probability for every class.</p></div>
+    </div>
+  </div>
+
+  <div class="cta">
+    <h2>Have an image to test?</h2>
+    <a class="btn go" href="#predict">Classify an image</a>
+  </div>
+<section id="results">
+<style>
+#results{padding:76px 0 0;scroll-margin-top:55px}
+#results h2{font-size:clamp(34px,5vw,64px)}
+#results h3{font-size:24px}
+#results p{max-width:76ch;color:var(--mute)}
+.charts,.scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:22px 0}
+.scores{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sheet{padding:clamp(14px,2vw,26px);border-radius:24px;background:var(--glass);border:1px solid var(--edge);box-shadow:0 12px 28px var(--shade);min-width:0}
+.scores b{display:block;font:700 clamp(24px,3vw,42px) 'Bricolage Grotesque',sans-serif;color:var(--blue)}
+.sheet svg,.sheet img{width:100%;display:block;border-radius:14px}
+.sheet table{border-collapse:collapse;width:100%;font-size:14px}
+.sheet td,.sheet th{padding:8px 3px;text-align:right;border-bottom:1px solid var(--edge)}
+.sheet :is(td,th):first-child{text-align:left}
+.sheet summary{cursor:pointer;font-weight:600}
+@media(max-width:800px){.charts{grid-template-columns:1fr}.scores{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<h2>How well did Prism perform?</h2>
+<p>EuroSAT · 4,050 held-out satellite images across ten land-cover classes. Precision, recall and F1 give every class equal weight.</p>
+<div class="scores" id="scores"></div>
+<h3>Learning over 20 epochs</h3>
+<p><b style="color:var(--blue)">● Training</b> &nbsp; <b style="color:var(--coral)">● Validation</b> &nbsp; A lower loss and higher accuracy are better.</p>
+<div class="charts"><div class="sheet" id="acc"></div><div class="sheet" id="loss"></div></div>
+<p>At epoch 1, training accuracy was 67.30% and validation accuracy was 78.59%. Both improved as the network learned. By epoch 20 they reached 95.28% and 95.93%. The curves show no sustained divergence typical of overfitting. The early lower scores reflect a model still learning.</p>
+<div class="charts">
+<div class="sheet"><h3>Confusion matrix</h3><p>Rows show actual classes and columns show predictions. The diagonal contains correct predictions.</p><a href="matrix.png" download="Prism-matrix.png"><img src="matrix.png" alt="Tuned EuroSAT test confusion matrix from main.ipynb"></a></div>
+<div class="sheet" style="overflow:auto"><h3>Results by class</h3><p>Precision measures how often a prediction was right. Recall measures how many true examples the model found.</p>
+<table><thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Images</th></tr></thead><tbody id="classReport"></tbody></table></div></div>
+<details class="sheet"><summary>View exact training values</summary><div style="overflow:auto"><table><thead><tr><th>Epoch</th><th>Train loss</th><th>Train %</th><th>Validation loss</th><th>Validation %</th></tr></thead><tbody id="history"></tbody></table></div></details>
+<script>
+const report={"epochs": [[0.9282, 67.3, 0.5953, 78.59], [0.6185, 78.98, 0.4478, 83.78], [0.4838, 83.68, 0.3582, 87.75], [0.4029, 86.19, 0.2964, 89.65], [0.3396, 88.43, 0.273, 90.05], [0.2982, 89.94, 0.2989, 90.47], [0.2791, 90.72, 0.2211, 92.4], [0.2472, 91.65, 0.2405, 91.58], [0.2342, 92.26, 0.164, 94.67], [0.2246, 92.56, 0.2605, 91.63], [0.2078, 92.93, 0.1592, 94.72], [0.1917, 93.42, 0.1707, 93.98], [0.1895, 93.7, 0.1536, 94.96], [0.1792, 94.08, 0.1607, 94.62], [0.1741, 94.08, 0.147, 94.62], [0.1685, 94.23, 0.1643, 94.25], [0.1534, 94.93, 0.1355, 95.41], [0.1511, 95.17, 0.1389, 94.96], [0.1482, 95.05, 0.1279, 95.93], [0.1442, 95.28, 0.1215, 95.93]], "metrics": ["96.15", "96.09", "96.06", "96.05"], "rows": [["AnnualCrop", "0.9143", "0.9489", "0.9313", "450"], ["Forest", "0.9718", "0.9956", "0.9835", "450"], ["HerbaceousVegetation", "0.9550", "0.9422", "0.9485", "450"], ["Highway", "0.9462", "0.9840", "0.9647", "375"], ["Industrial", "0.9764", "0.9947", "0.9855", "375"], ["Pasture", "0.9379", "0.9567", "0.9472", "300"], ["PermanentCrop", "0.9410", "0.8933", "0.9166", "375"], ["Residential", "0.9955", "0.9733", "0.9843", "450"], ["River", "0.9749", "0.9333", "0.9537", "375"], ["SeaLake", "0.9955", "0.9844", "0.9899", "450"]]};
+const names=report.rows.map(r=>r[0].replace(/([a-z])([A-Z])/g,'$1 $2'));
+document.getElementById('scores').innerHTML=report.metrics.map((v,i)=>'<div class="sheet"><b>'+v+'%</b>'+['Accuracy','Precision','Recall','F1 score'][i]+'</div>').join('');
+const rowHtml=values=>'<tr>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+document.getElementById('classReport').innerHTML=report.rows.map((r,i)=>rowHtml([names[i],...r.slice(1,4).map(v=>(v*100).toFixed(2)+'%'),r[4]])).join('');
+document.getElementById('history').innerHTML=report.epochs.map((r,i)=>rowHtml([i+1,...r])).join('');
+function curve(id,title,col,min,max){
+ const X=i=>48+i*410/19,Y=v=>200-(v-min)*170/(max-min);
+ let svg='<svg viewBox="0 0 480 250" fill="currentColor" font-size="14" role="img" aria-label="'+title+' by epoch">';
+ for(let i=0;i<=4;i++){
+  const v=min+(max-min)*i/4;
+  svg+='<path stroke="currentColor" opacity=".13" d="M48 '+Y(v)+'H458"/><text x="39" text-anchor="end" y="'+(Y(v)+5)+'">'+v+'</text>';
+ }
+ for(const i of [0,4,9,14,19])svg+='<text x="'+X(i)+'" y="222" text-anchor="middle">'+(i+1)+'</text>';
+ for(const j of [col,col+2]){
+  const color=j==col?'var(--blue)':'var(--coral)';
+  svg+='<polyline fill="none" stroke="'+color+'" stroke-width="3" points="'+report.epochs.map((r,i)=>X(i)+','+Y(r[j])).join(' ')+'"/>';
+  report.epochs.forEach((r,i)=>svg+='<circle r="4" fill="'+color+'" cx="'+X(i)+'" cy="'+Y(r[j])+'"><title>Epoch '+(i+1)+' · '+(j==col?'Train ':'Validation ')+r[j]+'</title></circle>');
+ }
+ document.getElementById(id).innerHTML='<h3>'+title+'</h3>'+svg+'<text x="240" y="245" text-anchor="middle">Epoch</text></svg>';
+}
+curve('acc','Accuracy (%)',1,60,100);curve('loss','Cross-entropy loss',0,0,1);
+</script></section>
+</section>
+
+<section class="page" id="predict">
+  <div class="pred">
+    <h1>Upload an image, get a prediction</h1>
+    <p>This upload uses the tuned Colab run (96.05% test accuracy). The results section shows the separate GitHub run. Only a resized 64 × 64 copy is sent to the server when you press Predict. Use a square, overhead satellite image (JPG or PNG). Prism always chooses among ten EuroSAT land-cover classes. Everyday photos can produce misleading scores.</p>
+    <div class="panel">
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose an image to classify">
+        <div class="msg"><div class="ic">↑</div><b>Drop an image here</b><br><small>or click to choose · JPG, PNG up to 5 MB</small></div>
+        <img id="prev" alt="Selected image preview">
+      </div>
+      <input type="file" id="file" accept="image/png,image/jpeg" hidden>
+      <div class="row">
+        <button class="btn go" id="run" disabled>Predict</button>
+        <button class="btn" id="clear" type="button">Clear image</button>
+      </div>
+    </div>
+    <div class="panel res" id="res" aria-live="polite">
+      <div class="empty"><div><div class="mute" style="font-size:44px">◇</div>Predictions appear here after you choose an image and press Predict.</div></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+/* ---- Router ---- */
+const pages=['home','predict'];
+function route(h=location.hash.slice(1)){
+  const r=pages.includes(h)?h:'home';
+  pages.forEach(p=>document.getElementById(p).classList.toggle('on',p===r));
+  document.querySelectorAll('nav a.l').forEach(a=>a.classList.toggle('on',a.dataset.r===r));
+  if(h==='net'||h==='how'||h==='results'){document.getElementById('home').classList.add('on');document.getElementById('predict').classList.remove('on');document.getElementById(h).scrollIntoView({behavior:'smooth'});return}
+  window.scrollTo({top:0});
+}
+document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',event=>{
+  event.preventDefault();
+  route(link.getAttribute('href').slice(1));
+}));
+route();
+
+/* ---- Theme ---- */
+const root=document.documentElement;
+try{const t=localStorage.getItem('prism-theme');if(t)root.dataset.theme=t}catch(e){}
+function curTheme(){return root.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}
+document.getElementById('tog').onclick=()=>{
+  const n=curTheme()==='dark'?'light':'dark';root.dataset.theme=n;
+  try{localStorage.setItem('prism-theme',n)}catch(e){}
+};
+if(!root.dataset.theme)root.dataset.theme='light';
+
+/* ---- 3D tilt follows pointer ---- */
+const scene=document.getElementById('scene'),stack=document.getElementById('stack');
+scene.addEventListener('pointermove',e=>{
+  const b=scene.getBoundingClientRect(),x=(e.clientX-b.left)/b.width-.5,y=(e.clientY-b.top)/b.height-.5;
+  stack.style.transform=`rotateX(${58-y*22}deg) rotateZ(${-32+x*40}deg)`;
+});
+scene.addEventListener('pointerleave',()=>stack.style.transform='');
+
+/* ---- Automatic network walkthrough ---- */
+(()=>{
+const net=document.getElementById('net'),stg=net.firstElementChild,cv=document.getElementById('nc'),g=cv.getContext('2d'),cap=document.getElementById('ncap'),hud=document.getElementById('nhud'),bar=document.getElementById('nbar');
+const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ez=t=>t*t*(3-2*t),lp=(a,b,t)=>a+(b-a)*t;
+const YW=-.32,PT=.18,F=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]],N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
+const rot=(x,y,z)=>{const a=x*Math.cos(YW)-z*Math.sin(YW),b=x*Math.sin(YW)+z*Math.cos(YW);return[a,y*Math.cos(PT)+b*Math.sin(PT),b*Math.cos(PT)-y*Math.sin(PT)]};
+const C={r:[255,107,87],g:[31,207,176],b:[76,125,255],y:[255,194,61],o:[255,138,76],v:[124,92,255],w:[255,255,255]};
+const CONV=[{x:0,d:1.2,h:5,c:[C.r,C.g,C.b],n:'Input 64×64×3'},{x:3.4,d:1.8,h:4.2,c:[C.b,C.v,C.b,C.v],n:'Conv block 1'},{x:7,d:2.4,h:3.2,c:[C.g,C.b,C.g,C.b,C.g],n:'Conv block 2'},{x:10.8,d:3,h:2.4,c:[C.o,C.y,C.o,C.y,C.o,C.y],n:'Conv block 3'}];
+const FC=[{x:15.8,k:9,n:'Flatten',c:C.b},{x:19.3,k:8,n:'Dense 256',c:C.g},{x:23,k:10,n:'Output 10',c:C.r}];
+const NM=[...CONV.slice(1),...FC].map(l=>l.n);
+let faces=[],W=0,H=0,S=1,cam=[0,0],vis=false,last='';
+function box(cx,cy,cz,sx,sy,sz,col,a,txt){const v=[];for(let i=0;i<8;i++)v.push(rot(cx+(i&4?sx:-sx)/2,cy+(i&2?sy:-sy)/2,cz+(i&1?sz:-sz)/2));
+  F.forEach((f,i)=>{const m=rot(...N[i]);if(m[2]>=-.01)return;const q=f.map(j=>v[j]);faces.push({z:(q[0][2]+q[2][2])/2,q,col,a,sh:i===3?1:.6+.3*-m[2],txt:i===3?txt:''})})}
+const sc=p=>[W/2+(p[0]-cam[0])*S,H/2-(p[1]-cam[1])*S];
+const pt=(x,y,z)=>sc(rot(x,y,z));
+const drawFilters=(()=>{
+const IN=c=>c<3?10:0,NAMES=['Red','Green','Blue'],RGB=[[235,72,72],[46,184,92],[60,125,240]];
+const FIL=[{name:'Filter 1',note:'vertical edge',w:j=>1-j,b:-10,rgb:[255,232,60]},{name:'Filter 2',note:'brightness',w:()=>1,b:-100,rgb:[255,160,40]}];
+let k=0,yaw=-.55,pitch=.45;
+const rc=()=>[k>>2,k%4],sum=(f,c)=>{let t=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++)t+=IN(c+j)*FIL[f].w(j);return t};
+const z=(f,c)=>3*sum(f,c)+FIL[f].b,relu=v=>Math.max(0,v);
+function rot(x,y,z){const a=x*Math.cos(yaw)-z*Math.sin(yaw),b=x*Math.sin(yaw)+z*Math.cos(yaw);return[a,y*Math.cos(pitch)+b*Math.sin(pitch),b*Math.cos(pitch)-y*Math.sin(pitch)]}
+const F=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]],N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
+
+return function(w,h,open,index,phase,ink){
+  k=index;
+  const [R,C]=rc(),tall=w<620&&h>w*.75;
+  const scale=tall?Math.min(w/12,h/29):Math.min(w/24,h/14);
+  const P=tall?[[w/2,h*.17],[w*.26,h*.52],[w*.74,h*.52],[w/2,h*.82]]:
+    [[w*.19,h*.46],[w*.52,h*.20],[w*.52,h*.69],[w*.83,h*.46]];
+  const ly=tall?[h*.37,h*.65,h*.65,h*.97]:[h*.46+scale*4.4+12,h*.2+scale*2.55+12,h*.69+scale*2.55+12,h*.46+scale*3.2+12];
+  g.textAlign='center';g.textBaseline='middle';
+  [['Input 6×6×3',6,3,0],['Filter 1',3,3,1],['Filter 2',3,3,2],['Output 4×4×2',4,2,3]].forEach(([name,n,depth,t],q0)=>{
+    const [ox,oy]=P[q0];
+    g.save();g.translate(w/2,h/2);g.scale(.18+.82*open,.18+.82*open);g.translate(-w/2,-h/2);
+    g.globalAlpha=open;
+    const s=scale;
+    const half=(n-1)/2,faces=[];
+    for(let l=0;l<depth;l++)for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+      const x=c-half,y=((depth-1)/2-l)*(t===3?1.8:t?1.15:1.8),zz=half-r,v=[];
+      for(let i=0;i<8;i++)v.push(rot(x+(i&4?.45:-.45),y+(i&2?.45:-.45),zz+(i&1?.45:-.45)));
+      const idx=r*4+c,val=t===0?IN(c):t<3?FIL[t-1].w(c):idx<k||idx===k&&phase>=2?relu(z(l,c)):'';
+      const on=t===0?r>=R&&r<R+3&&c>=C&&c<C+3:t===3&&idx===k&&phase>=2;
+      const col=t===0?RGB[l]:t<3?FIL[t-1].rgb:FIL[l].rgb;
+      F.forEach((f,i)=>{const m=rot(...N[i]);if(m[2]>=-.01)return;const q=f.map(j=>v[j]);
+        faces.push({z:(q[0][2]+q[2][2])/2,p:q.map(p=>[ox+p[0]*s,oy-p[1]*s]),col,val,on,lit:-m[2],top:i===3})});
+    }
+    faces.sort((a,b)=>b.z-a.z);
+    for(const f of faces){
+      const base=f.on?[255,246,193]:f.col,shade=f.top?1:.55+.35*f.lit,dim=t===0&&!f.on&&!f.val?.45:1;
+      g.beginPath();f.p.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();
+      g.fillStyle=`rgb(${base.map(a=>a*shade*dim|0)})`;g.fill();g.strokeStyle=f.on?'#ffdf51':'#0a1424';g.lineWidth=Math.max(.7,s*.045);g.stroke();
+      if(f.lit>.65&&!f.top){g.font=`bold ${s*.36}px system-ui`;g.fillStyle=f.on||t?'#000':'#fff';g.fillText(f.val,(f.p[0][0]+f.p[2][0])/2,(f.p[0][1]+f.p[2][1])/2)}
+    }
+    g.globalAlpha=cl((open-.85)/.15);g.fillStyle=ink;g.font='bold '+(tall?14:Math.max(12,Math.min(20,scale*.62)))+'px system-ui';g.fillText(name,ox,ly[q0]);g.restore();
+  });
+}
+
+})();
+let elapsed=0,previousTime=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!vis||document.hidden){previousTime=0;return}
+  if(previousTime)elapsed+=Math.min(100,now-previousTime);
+  previousTime=now;
+  const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w||!net.offsetHeight)return;
+  if(cv.width!==(w*d|0)||cv.height!==(h*d|0)){cv.width=w*d;cv.height=h*d}
+  W=w;H=h;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);faces=[];
+  // Build, focus, expand, scan sixteen positions, collapse, then restore.
+  const time=elapsed/1000%40, ramp=(start,duration)=>ez(cl((time-start)/duration));
+  const b=cl(time/3.5),f=ramp(5,1)-ramp(36,1),mv=ramp(6,1)-ramp(35,1),ao=1-f;
+  const open=ramp(7,1)-ramp(34,1), scan=cl((time-8)/24)*16;
+  const index=Math.min(15,Math.floor(scan)),phase=Math.min(2,Math.floor((scan-index)*3));
+  bar.style.width=100*time/40+'%';
+  S=Math.min(lp(w/24.7,w/10,mv),h/7.7);
+  cam=rot(lp(11.25,0,mv),0,0);
+  const dk=curTheme()==='dark',ink=dk?'#eef1ff':'#141a3d',inkRGB=dk?'220,230,255':'20,26,61';
+  const q=i=>ez(cl((b*6.4-i)/1.3));
+  const lay=i=>{const L=CONV[i],qq=i?q(i-1):1,m=L.c.length,s2=L.d/m;let x=L.x;if(i===1)x=lp(x,-(m-1)/2*s2,mv);return{L,x,qq,m,s2,a:qq*(i===1?cl(1-2*open):ao)}};
+  CONV.forEach((_,i)=>{const o=lay(i);if(o.a<.02)return;o.L.c.forEach((c,j)=>box(o.x+j*o.s2,0,0,o.s2*.72,o.L.h,o.L.h,c,.85*o.a,''))});
+  faces.sort((a,b)=>b.z-a.z);
+  g.lineJoin='round';
+  for(const fc of faces){const c=fc.col.map(v=>v*fc.sh|0);g.beginPath();fc.q.forEach((v,i)=>{const o=sc(v);i?g.lineTo(o[0],o[1]):g.moveTo(o[0],o[1])});g.closePath();
+    g.fillStyle=`rgba(${c},${fc.a})`;g.fill();g.strokeStyle=`rgba(${inkRGB},${.4*fc.a})`;g.lineWidth=1.4;g.stroke();
+    if(fc.txt!==''&&fc.a>.6){const a=sc(fc.q[0]),e=sc(fc.q[2]);g.fillStyle='#10163a';g.font=`700 ${S*.38}px Figtree,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(fc.txt,(a[0]+e[0])/2,(a[1]+e[1])/2);g.textBaseline='alphabetic'}}
+  const ys=(L,i)=>(i-(L.k-1)/2)*.62,ln=(A,B,al)=>{g.strokeStyle=`rgba(${inkRGB},${al})`;g.lineWidth=1;g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()};
+  let prev=null;
+  FC.forEach((L,j)=>{const qq=q(3+j),x=L.x,a=qq*ao;
+    if(a>.02){
+      if(j===0){const e=lay(3),rx=e.x+(e.m-1)*e.s2+e.s2*.36;for(let i=0;i<L.k;i++)ln(pt(rx,0,e.L.h/2),pt(x,ys(L,i),0),.16*a)}
+      else if(prev&&prev.a>.02)for(let i=0;i<prev.L.k;i++)for(let m=0;m<L.k;m++)ln(pt(prev.x,ys(prev.L,i),0),pt(x,ys(L,m),0),.13*Math.min(a,prev.a));
+      for(let i=0;i<L.k;i++){const P=pt(x,ys(L,i),0),rd=S*.24*(.6+.4*qq);g.globalAlpha=a;g.beginPath();g.arc(P[0],P[1],rd,0,7);g.fillStyle=`rgb(${L.c})`;g.fill();g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2;g.stroke();g.globalAlpha=1}
+      }
+    prev={x,a,L}});
+  if(open>0)drawFilters(w,h,open,index,phase,ink);
+  const legend=document.getElementById('legend');
+  const labels=open>.1?['1 · Multiply','2 · Add bias','3 · ReLU']:f>.5?['Conv block 1 · 32 feature maps']:
+    [...CONV,...FC].filter((L,i)=>i===0||q(i-1)>.35).map(L=>L.n);
+  const key=labels.join('|')+phase;
+  if(legend.dataset.key!==key){
+    legend.dataset.key=key;
+    legend.innerHTML=labels.map((l,i)=>'<span'+(open>.1&&i===phase?' style="background:#315cda;color:white"':'')+'>'+l+'</span>').join('');
+  }
+  let c1='EuroSAT CNN',c2='Three convolution blocks feed a classifier with ten outputs.';
+  if(time<3.5){c1='Building the network';c2='Adding '+NM[Math.min(Math.floor(b*6.4),5)]}
+  else if(time>=5&&time<8){c1='Inside convolution block 1';c2='Two example filters scan a 6 × 6 RGB image.'}
+  else if(time>=8&&time<32){
+    c1='Patch '+(index+1)+' of 16';
+    const col=index%4, left=col===3?0:10, right=col===0?10:0;
+    const edge=9*(left-right),light=90*(3-col);
+    c2=[`Edge · 9 × (${left} − ${right}) = ${edge}    |    Brightness · ${9*(3-col)} × 10 = ${light}`,
+        `Edge · ${edge} − 10 = ${edge-10}    |    Brightness · ${light} − 100 = ${light-100}`,
+        `Edge · max(0, ${edge-10}) = ${Math.max(0,edge-10)}    |    Brightness · max(0, ${light-100}) = ${Math.max(0,light-100)}`][phase];
+  }else if(time>=32&&time<34){c1='Two output maps';c2='Each filter produced 16 values. Together they form a 4 × 4 × 2 output.'}
+  else if(time>=34&&time<37){c1='Back to the network';c2='The example folds into the first convolution block.'}
+  if(c1+c2!==last){last=c1+c2;cap.textContent=c1;hud.textContent=c2}
+}
+new IntersectionObserver(([e])=>{vis=e.isIntersecting&&e.intersectionRatio>.22},{threshold:[0,.23]}).observe(net);
+requestAnimationFrame(frame);
+})();
+
+/* ---- Predict ---- */
+function infer(rgba){
+  const id=crypto.randomUUID();
+  const rgb=new Uint8Array(64*64*3);
+  for(let i=0,j=0;i<rgba.length;i+=4){
+    rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2];
+  }
+  return new Promise((resolve,reject)=>{
+    const cleanup=()=>{clearTimeout(timer);removeEventListener('message',receive)};
+    function receive(e){
+      if(e.source!==parent||e.data?.type!=='result'||e.data.id!==id)return;
+      cleanup();
+      if(e.data.scores?.length===10)resolve(e.data.scores);
+      else reject(Error('server'));
+    }
+    const timer=setTimeout(()=>{cleanup();reject(Error('server'))},30000);
+    addEventListener('message',receive);
+    parent.postMessage({type:'predict',id,pixels:btoa(String.fromCharCode(...rgb))},'*');
+  });
+}
+const CLASSES=names;
+const drop=document.getElementById('drop'),file=document.getElementById('file'),prev=document.getElementById('prev'),run=document.getElementById('run'),res=document.getElementById('res');
+let current=null;
+function setFile(f){
+  if(busy)return; resetFile(); file.value='';
+  if(!f||!/^image\/(png|jpeg)$/.test(f.type)){res.innerHTML='<div class="empty err">That file is not a JPG or PNG. Choose a different image.</div>';return}
+  if(f.size>5*1024*1024){res.innerHTML='<div class="empty err">The image is over 5 MB. Choose a smaller one.</div>';return}
+  if(typeof infer!=='function'){res.textContent='Prediction is waiting for the tuned checkpoint.';return}
+    current=f;prev.src=URL.createObjectURL(f);drop.classList.add('has');run.disabled=false;
+  res.innerHTML='<div class="empty">Image ready. Press Predict.</div>';
+}
+drop.onclick=()=>file.click();
+drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();file.click()}};
+file.onchange=()=>setFile(file.files[0]);
+['dragenter','dragover'].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>setFile(e.dataTransfer.files[0]));
+let busy=false;
+function resetFile(){
+ if(prev.src) URL.revokeObjectURL(prev.src);
+ prev.removeAttribute('src'); current=null;drop.classList.remove('has');run.disabled=true;
+}
+document.getElementById('clear').onclick=()=>{if(busy)return;resetFile();file.value='';drop.classList.remove('has');run.disabled=true;res.innerHTML='<div class="empty">Predictions appear here after you choose an image and press Predict.</div>'};
+
+async function classify(f){
+  const bitmap=await createImageBitmap(f);
+  try {
+    if(bitmap.width*bitmap.height>24000000)throw Error('Large image');
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+    const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';
+    ctx.drawImage(bitmap,0,0,64,64);
+    const rgba=ctx.getImageData(0,0,64,64).data;
+    return infer(rgba);
+  }finally{bitmap.close()}
+}
+run.onclick=async()=>{
+  if(!current||busy||typeof infer!=='function')return;busy=true;run.disabled=true;drop.classList.add('busy');
+  res.innerHTML='<div class="empty">Running the network…</div>';
+  try{
+    const p=await classify(current);
+    const rows=CLASSES.map((c,i)=>({c,v:p[i]})).sort((a,b)=>b.v-a.v);
+    const top=rows[0],pct=Math.round(top.v*100);
+    res.innerHTML=`<div class="top"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><div class="mute">Best guess</div><h3>${top.c}</h3></div></div>`+
+      rows.map(r=>`<div class="bar"><span>${r.c}</span><i><u data-w="${r.v*100}"></u></i><span>${Math.round(r.v*100)}%</span></div>`).join('');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>res.querySelectorAll('u').forEach(u=>u.style.width=u.dataset.w+'%')));
+  }catch(e){res.innerHTML=e.message==='server'?'<div class="empty err">The server did not return a prediction. Check your connection and press Predict to retry.</div>':'<div class="empty err">Could not classify this image. Try a valid JPG or PNG under 5 MB and 24 megapixels.</div>'}
+  busy=false;drop.classList.remove('busy');run.disabled=false;
+};
+</script>
+</body>
+</html>

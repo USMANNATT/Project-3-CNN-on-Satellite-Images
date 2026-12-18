@@ -190,7 +190,7 @@ __RESULTS__</section>
 <section class="page" id="predict">
   <div class="pred">
     <h1>Upload an image, get a prediction</h1>
-    <p>This upload uses the tuned Colab run (96.05% test accuracy). The results section shows the separate GitHub run. Use a square, overhead satellite image (JPG or PNG). Prism always chooses among ten EuroSAT land-cover classes. Everyday photos can produce misleading scores.</p>
+    <p>This upload uses the tuned Colab run (96.05% test accuracy). The results section shows the separate GitHub run. Only a resized 64 × 64 copy is sent to the server when you press Predict. Use a square, overhead satellite image (JPG or PNG). Prism always chooses among ten EuroSAT land-cover classes. Everyday photos can produce misleading scores.</p>
     <div class="panel">
       <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose an image to classify">
         <div class="msg"><div class="ic">↑</div><b>Drop an image here</b><br><small>or click to choose · JPG, PNG up to 5 MB</small></div>
@@ -365,7 +365,25 @@ requestAnimationFrame(frame);
 })();
 
 /* ---- Predict ---- */
-__INFERENCE__
+function infer(rgba){
+  const id=crypto.randomUUID();
+  const rgb=new Uint8Array(64*64*3);
+  for(let i=0,j=0;i<rgba.length;i+=4){
+    rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2];
+  }
+  return new Promise((resolve,reject)=>{
+    const cleanup=()=>{clearTimeout(timer);removeEventListener('message',receive)};
+    function receive(e){
+      if(e.source!==parent||e.data?.type!=='result'||e.data.id!==id)return;
+      cleanup();
+      if(e.data.scores?.length===10)resolve(e.data.scores);
+      else reject(Error('server'));
+    }
+    const timer=setTimeout(()=>{cleanup();reject(Error('server'))},30000);
+    addEventListener('message',receive);
+    parent.postMessage({type:'predict',id,pixels:btoa(String.fromCharCode(...rgb))},'*');
+  });
+}
 const CLASSES=names;
 const drop=document.getElementById('drop'),file=document.getElementById('file'),prev=document.getElementById('prev'),run=document.getElementById('run'),res=document.getElementById('res');
 let current=null;
@@ -405,20 +423,13 @@ run.onclick=async()=>{
   if(!current||busy||typeof infer!=='function')return;busy=true;run.disabled=true;drop.classList.add('busy');
   res.innerHTML='<div class="empty">Running the network…</div>';
   try{
-    const status=res.firstElementChild;
-    if(!parameters){
-      status.textContent='Loading the model…';
-      await loadModel(pct=>status.textContent='Loading model · '+pct+'%');
-      status.textContent='Running the network…';
-      await new Promise(resolve=>setTimeout(resolve,30));
-    }
     const p=await classify(current);
     const rows=CLASSES.map((c,i)=>({c,v:p[i]})).sort((a,b)=>b.v-a.v);
     const top=rows[0],pct=Math.round(top.v*100);
     res.innerHTML=`<div class="top"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><div class="mute">Best guess</div><h3>${top.c}</h3></div></div>`+
       rows.map(r=>`<div class="bar"><span>${r.c}</span><i><u data-w="${r.v*100}"></u></i><span>${Math.round(r.v*100)}%</span></div>`).join('');
     requestAnimationFrame(()=>requestAnimationFrame(()=>res.querySelectorAll('u').forEach(u=>u.style.width=u.dataset.w+'%')));
-  }catch(e){res.innerHTML=!parameters?'<div class="empty err">Model download failed. Check your connection and press Predict to retry.</div>':'<div class="empty err">Could not classify this image. Try a valid JPG or PNG under 5 MB and 24 megapixels.</div>'}
+  }catch(e){res.innerHTML=e.message==='server'?'<div class="empty err">The server did not return a prediction. Check your connection and press Predict to retry.</div>':'<div class="empty err">Could not classify this image. Try a valid JPG or PNG under 5 MB and 24 megapixels.</div>'}
   busy=false;drop.classList.remove('busy');run.disabled=false;
 };
 </script>

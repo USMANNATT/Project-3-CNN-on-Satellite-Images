@@ -21,4 +21,4 @@ for layer, size in [(2, (256, 8192)), (5, (10, 256))]:
     parts.extend([weight, state[f"classifier.{layer}.bias"]])
 flat = torch.cat([v.flatten() for v in parts])
 assert torch.isfinite(flat).all()
-Path("static/tuned.bin").write_bytes(flat.numpy().astype("<f4").tobytes())
+Path("model/tuned.bin").write_bytes(flat.numpy().astype("<f4").tobytes())

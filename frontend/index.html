@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8">
+<style>body{margin:0}iframe{display:block;width:100%;height:100vh;border:none}</style>
+<iframe src="prism.html" title="Prism" sandbox="allow-scripts allow-same-origin allow-downloads"></iframe>
+<script>
+const view=document.querySelector('iframe');
+const send=(type,data)=>parent.postMessage({isStreamlitMessage:true,type,...data},'*');
+
+addEventListener('message',event=>{
+  if(event.source===parent && event.data?.type==='streamlit:render'){
+    const {result}=event.data.args;
+    if(result)view.contentWindow.postMessage({type:'result',...result},'*');
+  }
+  if(event.source===view.contentWindow && event.data?.type==='predict'){
+    const {id,pixels}=event.data;
+    send('streamlit:setComponentValue',{value:{id,pixels},dataType:'json'});
+  }
+});
+send('streamlit:componentReady',{apiVersion:1});
+send('streamlit:setFrameHeight',{height:850});
+</script>

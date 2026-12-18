@@ -1,7 +1,8 @@
-from base64 import b64encode
 from pathlib import Path
 
 import streamlit as st
+from streamlit.components.v1 import declare_component
+from cnn import load_weights, predict
 
 ROOT = Path(__file__).parent
 st.set_page_config(page_title="Prism · EuroSAT", layout="wide", initial_sidebar_state="collapsed")
@@ -13,22 +14,22 @@ iframe{display:block;border:0;width:100%;height:100dvh!important}
 </style>""", unsafe_allow_html=True)
 
 
-def read(name):
-    return (ROOT / name).read_text(encoding="utf8")
+@st.cache_resource(show_spinner=False)
+def weights():
+    return load_weights()
 
 
-def encoded(name):
-    return b64encode((ROOT / name).read_bytes()).decode("ascii")
-
-
-st.markdown('<div id="prism-loading" style="text-align:center;padding:2rem">Loading Prism…</div><style>body:has(iframe[title*="iframe"]) #prism-loading,body:has([data-testid="stMain"] iframe) #prism-loading{display:none}</style>', unsafe_allow_html=True)
-results = read("results.html").replace("__REPORT__", read("results.json"))
-results = results.replace("__PNG__", "data:image/png;base64," + encoded("matrix.png"))
-page = read("prism.html").replace("__RESULTS__", results)
-if (ROOT / "static/tuned.bin").is_file():
-    inference = read("inference.js")
-else:
-    inference = ""
-    page = page.replace("Use a square, overhead satellite image", "Prediction unavailable until the tuned model is installed. Use a square, overhead satellite image")
-    page = page.replace("run.disabled=false", "run.disabled=true")
-st.iframe(page.replace("__INFERENCE__", inference), height=850, width="stretch")
+# Load once per worker, including on the initial visit.
+weights()
+prism = declare_component("prism", path=str(ROOT / "frontend"))
+last = st.session_state.get("prism_result")
+request = prism(result=last, key="prism_view", default=None)
+if isinstance(request, dict):
+    token = request.get("id")
+    if isinstance(token, str) and len(token) == 36 and (not last or last["id"] != token):
+        try:
+            scores = predict(request.get("pixels"), weights())
+        except (ValueError, OSError, TypeError):
+            scores = None
+        st.session_state.prism_result = {"id": token, "scores": scores}
+        st.rerun()

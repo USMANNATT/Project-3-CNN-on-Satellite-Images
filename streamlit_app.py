@@ -24,8 +24,8 @@ def encoded(name):
 results = read("results.html").replace("__REPORT__", read("results.json"))
 results = results.replace("__PNG__", "data:image/png;base64," + encoded("matrix.png"))
 page = read("prism.html").replace("__RESULTS__", results)
-if (ROOT / "tuned.bin").is_file():
-    inference = read("inference.js").replace("__WEIGHTS__", encoded("tuned.bin"))
+if (ROOT / "static/tuned.bin").is_file():
+    inference = read("inference.js")
 else:
     inference = ""
     page = page.replace("Use a square, overhead satellite image", "Prediction unavailable until the tuned model is installed. Use a square, overhead satellite image")

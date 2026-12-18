@@ -1,10 +1,28 @@
 // Folded batch normalization, NCHW layout and zero padding from EuroSATCNN.
 let parameters;
-function infer(pixels) {
-  if (!parameters) {
-    const bytes=Uint8Array.from(atob('__WEIGHTS__'), c=>c.charCodeAt(0));
-    parameters=new Float32Array(bytes.buffer);
+async function loadModel(progress) {
+  if (parameters) return;
+  const response = await fetch(new URL('app/static/tuned.bin',document.baseURI), {
+    signal: AbortSignal.timeout(240000)
+  });
+  if (!response.ok) throw Error('Model unavailable');
+  const reader=response.body.getReader(), bytes=new Uint8Array(9547944);
+  let offset=0;
+  while(true){
+    const {done,value}=await reader.read();
+    if(done) break;
+    bytes.set(value,offset);
+    offset+=value.length;
+    progress(Math.floor(100*offset/bytes.length));
   }
+  if (offset!==bytes.length) throw Error('Incomplete model');
+  const hash=await crypto.subtle.digest('SHA-256',bytes);
+  const hex=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+  if(hex!=='2201fa90099d75b4a62837333c9d89e598420087b5bd551fba056e16648f1bdc')
+    throw Error('Unexpected model');
+  parameters=new Float32Array(bytes.buffer);
+}
+function infer(pixels) {
   let offset=0;
   function read(n){offset+=n;return parameters.subarray(offset-n,offset)}
   let x=new Float32Array(3*4096),size=64,channels=3;

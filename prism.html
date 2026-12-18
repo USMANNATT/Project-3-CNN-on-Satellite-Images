@@ -6,7 +6,7 @@
 <title>Prism – CNN image classifier</title>
 <meta name="claude:search" content="Prism is a two-page website for a convolutional neural network image classifier. A landing page shows an interactive 3D stack of glass layers and the pipeline from upload to prediction; a second page has a glassmorphic form to upload an image and see predicted labels with confidence. Bright light theme with a dark theme toggle. Similar to an AI product dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--bg:#f4f7ff;--ink:#141a3d;--mute:#5b6390;--blue:#4c7dff;--coral:#ff7a59;--mint:#1fcfb0;--sun:#ffc23d;--glass:rgba(255,255,255,.55);--edge:rgba(255,255,255,.9);--shade:rgba(60,80,170,.18);--slab:rgba(255,255,255,.55);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1230;--ink:#eef1ff;--mute:#9aa3d6;--glass:rgba(30,38,90,.45);--edge:rgba(255,255,255,.16);--shade:rgba(0,0,0,.45);--slab:rgba(40,52,120,.45);color-scheme:dark}}
@@ -405,13 +405,20 @@ run.onclick=async()=>{
   if(!current||busy||typeof infer!=='function')return;busy=true;run.disabled=true;drop.classList.add('busy');
   res.innerHTML='<div class="empty">Running the network…</div>';
   try{
+    const status=res.firstElementChild;
+    if(!parameters){
+      status.textContent='Loading the model…';
+      await loadModel(pct=>status.textContent='Loading model · '+pct+'%');
+      status.textContent='Running the network…';
+      await new Promise(resolve=>setTimeout(resolve,30));
+    }
     const p=await classify(current);
     const rows=CLASSES.map((c,i)=>({c,v:p[i]})).sort((a,b)=>b.v-a.v);
     const top=rows[0],pct=Math.round(top.v*100);
     res.innerHTML=`<div class="top"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><div class="mute">Best guess</div><h3>${top.c}</h3></div></div>`+
       rows.map(r=>`<div class="bar"><span>${r.c}</span><i><u data-w="${r.v*100}"></u></i><span>${Math.round(r.v*100)}%</span></div>`).join('');
     requestAnimationFrame(()=>requestAnimationFrame(()=>res.querySelectorAll('u').forEach(u=>u.style.width=u.dataset.w+'%')));
-  }catch(e){res.innerHTML='<div class="empty err">Could not classify this image. Try a valid JPG or PNG under 5 MB and 24 megapixels.</div>'}
+  }catch(e){res.innerHTML=!parameters?'<div class="empty err">Model download failed. Check your connection and press Predict to retry.</div>':'<div class="empty err">Could not classify this image. Try a valid JPG or PNG under 5 MB and 24 megapixels.</div>'}
   busy=false;drop.classList.remove('busy');run.disabled=false;
 };
 </script>

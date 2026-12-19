@@ -1,3 +1,4 @@
+# Historical notebook export only. Keep it separate from deployed results.
 """Regenerate Prism's results from the saved notebook outputs."""
 import base64
 import json
@@ -15,6 +16,6 @@ metrics = re.findall(r'Test [^:]+:\s*([\d.]+)%', report)
 rows = re.findall(r'^\s*(\w+)\s+(0\.\d+)\s+(0\.\d+)\s+(0\.\d+)\s+(\d+)\s*$', report, re.M)
 assert len(rows)==10 and len(metrics)==4 and len(epochs)==20
 assert sum(int(r[-1]) for r in rows)==4050
-Path('results.json').write_text(json.dumps(dict(epochs=epochs, metrics=metrics, rows=rows)))
+Path('notebook_results.json').write_text(json.dumps(dict(epochs=epochs, metrics=metrics, rows=rows)))
 png = next(o['data']['image/png'] for o in cells[71]['outputs'] if 'image/png' in o.get('data', {}))
-Path('matrix.png').write_bytes(base64.b64decode(png))
+Path('notebook_matrix.png').write_bytes(base64.b64decode(png))

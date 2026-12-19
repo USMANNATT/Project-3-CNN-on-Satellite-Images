@@ -1,6 +1,7 @@
 """EuroSATCNN inference with the existing batch-normalization-folded weights."""
 import base64
 import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -9,7 +10,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 def load_weights():
     raw = (Path(__file__).parent / "model/tuned.bin").read_bytes()
-    if hashlib.sha256(raw).hexdigest() != "2201fa90099d75b4a62837333c9d89e598420087b5bd551fba056e16648f1bdc":
+    if hashlib.sha256(raw).hexdigest() != json.loads((Path(__file__).parent / "results.json").read_text())["weights_sha256"]:
         raise ValueError("Unexpected checkpoint")
     data = np.frombuffer(raw, dtype="<f4")
     offset = 0

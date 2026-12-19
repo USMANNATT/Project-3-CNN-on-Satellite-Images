@@ -21,14 +21,17 @@
 <h3>Learning over 20 epochs</h3>
 <p><b style="color:var(--blue)">● Training</b> &nbsp; <b style="color:var(--coral)">● Validation</b> &nbsp; A lower loss and higher accuracy are better.</p>
 <div class="charts"><div class="sheet" id="acc"></div><div class="sheet" id="loss"></div></div>
-<p>At epoch 1, training accuracy was 67.30% and validation accuracy was 78.59%. Both improved as the network learned. By epoch 20 they reached 95.28% and 95.93%. The curves show no sustained divergence typical of overfitting. The early lower scores reflect a model still learning.</p>
+<p id="learningSummary"></p>
 <div class="charts">
-<div class="sheet"><h3>Confusion matrix</h3><p>Rows show actual classes and columns show predictions. The diagonal contains correct predictions.</p><a href="__PNG__" download="Prism-matrix.png"><img src="__PNG__" alt="Tuned EuroSAT test confusion matrix from main.ipynb"></a></div>
+<div class="sheet"><h3>Confusion matrix</h3><p>Rows show actual classes and columns show predictions. The diagonal contains correct predictions.</p><a href="__PNG__" download="Prism-matrix.png"><img src="__PNG__" alt="Tuned EuroSAT test confusion matrix for the deployed checkpoint"></a></div>
 <div class="sheet" style="overflow:auto"><h3>Results by class</h3><p>Precision measures how often a prediction was right. Recall measures how many true examples the model found.</p>
 <table><thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Images</th></tr></thead><tbody id="classReport"></tbody></table></div></div>
 <details class="sheet"><summary>View exact training values</summary><div style="overflow:auto"><table><thead><tr><th>Epoch</th><th>Train loss</th><th>Train %</th><th>Validation loss</th><th>Validation %</th></tr></thead><tbody id="history"></tbody></table></div></details>
 <script>
 const report=__REPORT__;
+const firstEpoch=report.epochs[0],lastEpoch=report.epochs.at(-1);
+document.getElementById('learningSummary').textContent=
+  `Training accuracy went from ${firstEpoch[1]}% to ${lastEpoch[1]}%. Validation accuracy went from ${firstEpoch[3]}% to ${lastEpoch[3]}%. The best validation accuracy was ${Math.max(...report.epochs.map(e=>e[3]))}%. A widening gap between training and validation scores can signal overfitting.`;
 const names=report.rows.map(r=>r[0].replace(/([a-z])([A-Z])/g,'$1 $2'));
 document.getElementById('scores').innerHTML=report.metrics.map((v,i)=>'<div class="sheet"><b>'+v+'%</b>'+['Accuracy','Precision','Recall','F1 score'][i]+'</div>').join('');
 const rowHtml=values=>'<tr>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
